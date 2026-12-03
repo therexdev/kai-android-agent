@@ -54,6 +54,37 @@ class KaiViewModel(
     private val runController = RunController(runRepository)
     private var activeChatExecutionId: String? = null
     private val creditClient = com.kai.agent.account.CreditAccountClient()
+    private val imageClient = com.kai.agent.account.ImageGenerationClient()
+    private var imageJob: Job? = null
+    override fun openImages() {
+        val pending=store.state.value.settings.creditAccount.pendingImage
+        mutableUi.update {it.copy(image=it.image.copy(pending=pending!=null,prompt=pending?.prompt.orEmpty()))}
+    }
+    override fun clearImageRequest() {
+        if(ui.value.image.busy)return
+        safely {store.updateSettings {it.copy(creditAccount=it.creditAccount.copy(pendingImage=null))};mutableUi.update {it.copy(image=it.image.copy(pending=false,prompt="",error=""))}}
+    }
+    override fun generateImage(prompt:String) {
+        if(ui.value.image.busy || !initialized)return
+        val original=store.state.value.settings.creditAccount
+        if(original.token.isBlank()){mutableUi.update {it.copy(image=it.image.copy(error="Sign in from Account to generate images."))};return}
+        if(prompt.isBlank() || prompt.length>4000)return
+        mutableUi.update {it.copy(image=it.image.copy(busy=true,error=""))}
+        imageJob=viewModelScope.launch {
+            try {
+                val pending=original.pendingImage ?: com.kai.agent.account.PendingImage(java.util.UUID.randomUUID().toString(),prompt,original.wallet,original.freeOnly)
+                store.updateSettings {if(it.creditAccount.token==original.token)it.copy(creditAccount=it.creditAccount.copy(pendingImage=pending)) else error("Credit account changed")}
+                mutableUi.update {it.copy(image=it.image.copy(pending=true,prompt=pending.prompt))}
+                val result=imageClient.generate(original,pending)
+                if(store.state.value.settings.creditAccount.token!=original.token)return@launch
+                store.updateSettings {it.copy(creditAccount=it.creditAccount.copy(pendingImage=null))}
+                mutableUi.update {it.copy(image=KaiImageUi(generated=result))}
+                refreshCreditAccount(creditEpoch)
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){if(store.state.value.settings.creditAccount.token==original.token)mutableUi.update {it.copy(image=it.image.copy(error=e.message ?: "Image generation could not finish."))}}
+            finally {mutableUi.update {it.copy(image=it.image.copy(busy=false))}}
+        }
+    }
     private var creditJob: Job? = null
     private var creditEpoch = 0L
     private var creditOverview: com.kai.agent.account.AccountOverview? = null
@@ -139,6 +170,7 @@ class KaiViewModel(
         }
     }
     override fun accountSignOut() {
+        imageJob?.cancel();mutableUi.update {it.copy(image=KaiImageUi())}
         stopGeneration();memoryRuntime.pause();creditEpoch++;creditJob?.cancel();creditOverview=null
         safely {
             val token=store.state.value.settings.creditAccount.token

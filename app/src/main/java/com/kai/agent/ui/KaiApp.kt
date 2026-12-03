@@ -145,6 +145,8 @@ private fun Context.findActivity():Activity?=when(this){is Activity->this;is Con
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun TalkScreen(state: KaiUiState, actions: KaiUiActions, character: KaiCharacter, active:Boolean, onCharacter:()->Unit, onSettings:()->Unit) {
+    var imagesOpen by remember {mutableStateOf(false)}
+    if(imagesOpen) ImagesDialog(state,actions) {imagesOpen=false}
     var draft by if(state.temporaryConversation) remember(state.currentConversationId) {mutableStateOf("")} else rememberSaveable(state.currentConversationId) {mutableStateOf("")}
     LaunchedEffect(state.incomingDraftText) {
         state.incomingDraftText?.let {shared ->
@@ -233,6 +235,7 @@ internal fun TalkScreen(state: KaiUiState, actions: KaiUiActions, character: Kai
             TextButton(onClick=actions::toggleVoice,contentPadding=PaddingValues(0.dp)) {Text("End voice",style=MaterialTheme.typography.labelMedium)}
         }
         if (!compact || state.selectedDocuments.isNotEmpty() || state.attachmentBusy) AttachmentBar(state,actions)
+        TextButton(onClick={actions.openImages();imagesOpen=true},enabled=!state.image.busy) {Text("Create image")}
         Row(Modifier.testTag("chat-composer").padding(horizontal=18.dp).padding(top=6.dp,bottom=8.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.6f),RoundedCornerShape(26.dp)).padding(start=18.dp,end=7.dp,top=7.dp,bottom=7.dp),verticalAlignment=Alignment.CenterVertically) {
             BasicTextField(value=draft,onValueChange={draft=it},modifier=Modifier.testTag("chat-input").weight(1f).heightIn(min=34.dp,max=if(compact) 80.dp else 120.dp).padding(vertical=7.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner -> Box {if(draft.isEmpty()) Text("Tell ${character.name} anything…",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()}})
             Spacer(Modifier.width(8.dp))

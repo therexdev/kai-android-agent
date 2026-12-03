@@ -39,6 +39,7 @@ val builtInKaiCharacters = listOf(
 )
 
 data class KaiMessage(val id: String, val role: KaiRole, val text: String)
+data class KaiImageUi(val busy:Boolean=false,val pending:Boolean=false,val prompt:String="",val error:String="",val generated:com.kai.agent.account.GeneratedImage?=null)
 data class KaiConversation(val id: String, val title: String, val detail: String = "")
 data class KaiTask(val id: String, val title: String, val detail: String = "", val status: KaiTaskStatus = KaiTaskStatus.QUEUED, val resultUrl: String = "", val receiptId: String = "")
 data class KaiMemory(
@@ -86,6 +87,7 @@ data class KaiApproval(
 data class KaiVoice(val id: String, val label: String, val detail: String = "", val locale: String = "", val local: Boolean = true)
 
 data class KaiUiState(
+    val image: KaiImageUi = KaiImageUi(),
     val characters: List<KaiCharacter> = builtInKaiCharacters,
     val selectedCharacterId: String = "kai",
     val selectedVoiceId: String = "system",
@@ -161,6 +163,9 @@ data class KaiUiState(
 
 /** UI events are explicit; the UI never represents a requested action as completed. */
 interface KaiUiActions {
+    fun openImages() {}
+    fun generateImage(prompt:String) {}
+    fun clearImageRequest() {}
     fun accountSignIn() {}
     fun accountCancelSignIn() {}
     fun accountRefresh() {}
